@@ -61,8 +61,15 @@
 <h2>The Vivander letter. <em>Once a month.</em></h2>
 <p class="pitch">One essay. One research find. One operator question to bring to your next leadership meeting. No sponsor spots. No clickbait. Unsubscribe in one click.</p></div>
 <div class="card"><div class="head"><span>Subscribe</span><span>Monthly</span></div>
-<div style="padding:18px 0;"><div class="field"><label>Email</label><input type="email" placeholder="you@company.com"></div></div>
-<div style="padding-bottom:6px;"><button class="btn btn-primary" style="width:100%;justify-content:center;">Subscribe</button></div>
+<form name="newsletter" method="POST" action="/" data-netlify="true" netlify-honeypot="bot-field"
+  data-success-title="You&#39;re on the list."
+  data-success-text="The next Vivander letter will arrive at the start of the month."
+  data-fallback-email="michael@vivander.com">
+<input type="hidden" name="form-name" value="newsletter">
+<p class="form-hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+<div style="padding:18px 0;"><div class="field"><label for="n-email">Email</label><input id="n-email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required></div></div>
+<div style="padding-bottom:6px;"><button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Subscribe</button></div>
+</form>
 <div class="foot">We'll never share your email. Read back issues <a href="#">here</a>.</div>
 </div></div></div></section>
 
@@ -93,4 +100,6 @@
     </div>
     <div class="base"><span>© 2026 Vivander Advisors · New York</span><span>Partner-led · Operator-built</span></div>
   </div>
-</footer></body></html>
+</footer><script src="forms.js" defer></script>
+<script src="search.js" defer></script>
+</body></html>
