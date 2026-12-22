@@ -12,6 +12,8 @@ What it does, in order:
      llms.txt, feed.xml and 404.html.
   5. Adds canonical, Open Graph and JSON-LD to the hand-built pages, and an
      archive of every migrated article to insights.html.
+  6. Adds the Google Tag Manager container to every published page.
+     `--gtm-only` runs this step alone, without touching WordPress.
 
 Run it from the repo root while the WordPress site is still live:
 
@@ -688,6 +690,53 @@ def write_404() -> None:
 VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm")
 
 
+# ---------------------------------------------------------------------------
+# Google Tag Manager
+# ---------------------------------------------------------------------------
+
+# Same container the WordPress site loads, so tags, GA4 and conversions carry over.
+GTM_ID = "GTM-MF5P385"
+
+GTM_HEAD = f"""<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':
+new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+}})(window,document,'script','dataLayer','{GTM_ID}');</script>
+<!-- End Google Tag Manager -->"""
+
+GTM_BODY = f"""<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id={GTM_ID}"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->"""
+
+
+def inject_gtm(path: Path) -> None:
+    """Put the GTM loader first in <head> and the noscript fallback first in <body>.
+
+    Idempotent: any earlier copy between the generated markers is replaced.
+    """
+    text = path.read_text()
+    for name in ("gtm-head", "gtm-body"):
+        text = re.sub(rf"<!-- generated:{name} -->.*?<!-- /generated:{name} -->\n?", "", text, flags=re.S)
+    head = f"<!-- generated:gtm-head -->\n{GTM_HEAD}\n<!-- /generated:gtm-head -->\n"
+    body = f"<!-- generated:gtm-body -->\n{GTM_BODY}\n<!-- /generated:gtm-body -->\n"
+    text, n_head = re.subn(r"(<head[^>]*>\s*)", lambda m: m.group(1) + head, text, count=1)
+    text, n_body = re.subn(r"(<body[^>]*>\s*)", lambda m: m.group(1) + body, text, count=1)
+    if not (n_head and n_body):
+        sys.exit(f"{path}: no <head> or <body> tag to attach Google Tag Manager to")
+    path.write_text(text)
+
+
+def site_pages() -> list[Path]:
+    """Every HTML page Netlify publishes, leaving out the design handoff bundle."""
+    skip = {"project", "chats", "scripts", ".git", ".wp-cache", "wp-content", "node_modules"}
+    return sorted(
+        f for f in ROOT.rglob("*.html")
+        if not (set(f.relative_to(ROOT).parts[:-1]) & skip)
+    )
+
+
 def download_uploads(paths: set[str]) -> list[str]:
     """Download images and documents. Videos are left out of git on purpose."""
     missing: list[str] = []
@@ -715,7 +764,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=os.environ.get("WP_CACHE", str(ROOT / ".wp-cache")))
     ap.add_argument("--skip-images", action="store_true")
+    ap.add_argument("--gtm-only", action="store_true",
+                    help="only add or refresh Google Tag Manager on the pages already in the repo")
     args = ap.parse_args()
+    if args.gtm_only:
+        pages_done = site_pages()
+        for f in pages_done:
+            inject_gtm(f)
+        print(f"Google Tag Manager {GTM_ID} on {len(pages_done)} pages")
+        return
     cache = Path(args.cache)
     cache.mkdir(parents=True, exist_ok=True)
 
@@ -760,6 +817,8 @@ def main() -> None:
     write_llms(posts, pages)
     write_feed(posts)
     write_404()
+    for f in site_pages():
+        inject_gtm(f)
 
     missing = [] if args.skip_images else download_uploads(uploads)
 
